@@ -1,0 +1,64 @@
+# Noor (noorai) — self-hosted replacement for the Railway setup:
+#   Railway "noorai" service  -> app  (built from the repo's own Dockerfile)
+#   Railway "Postgres" + volume -> db (+ named volume pgdata, with pgvector)
+#
+# Layout on the server:
+#   /opt/noorai/docker-compose.yml   (this file)
+#   /opt/noorai/.env                 (secrets, chmod 600)
+#   /opt/noorai/app/                 (git clone of the repo)
+
+name: noorai
+
+services:
+  db:
+    # pgvector build of Postgres: the app runs `CREATE EXTENSION vector` on boot
+    # for semantic recall (falls back to keyword-only without it).
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: noor
+      POSTGRES_DB: noor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Not published to the host. Only the app reaches it over the compose network.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noor -d noor"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  app:
+    build:
+      context: ./app
+    image: noorai:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Overrides whatever DATABASE_URL is in .env (Railway's ${{Postgres...}}
+      # reference does not exist here). Private network, so no SSL.
+      DATABASE_URL: postgresql://noor:${POSTGRES_PASSWORD}@db:5432/noor
+      DATABASE_SSL: "false"
+      PORT: "8080"
+    # Bound to localhost only: nginx on the host will proxy to 127.0.0.1:8080
+    # later. Set APP_BIND=0.0.0.0 in .env to test from outside before nginx.
+    ports:
+      - "${APP_BIND:-127.0.0.1}:8080:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+    logging: *logging
+
+volumes:
+  pgdata:

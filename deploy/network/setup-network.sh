@@ -3,7 +3,7 @@
 # Network setup for the AI calling agent VM (run once, as root).
 #
 # The VM is dual-homed:
-#   private  172.21.4.142/30  -> Nayatel voice only
+#   private  172.16.162.151/24 -> Nayatel voice only
 #   public   115.x.x.x        -> default route, reaches OpenAI
 #
 # The critical detail: Nayatel's SBC at 10.50.161.40 is NOT on our /30,
@@ -19,8 +19,8 @@
 set -euo pipefail
 
 PRIV_IF="<<<PRIV_IF>>>"
-OUR_IP="172.21.4.142/30"
-GATEWAY="172.21.4.141"
+OUR_IP="172.16.162.151/24"
+GATEWAY="172.16.162.1"
 NAYATEL_SBC="10.50.161.40/32"
 
 echo "==> Configuring ${PRIV_IF} (no VLAN tag -- Nayatel confirmed access port)"
@@ -51,10 +51,10 @@ network:
   version: 2
   ethernets:
     <<<PRIV_IF>>>:
-      addresses: [172.21.4.142/30]
+      addresses: [172.16.162.151/24]
       routes:
         - to: 10.50.161.40/32
-          via: 172.21.4.141
+          via: 172.16.162.1
       # No gateway4 here on purpose: the default route stays on the
       # public interface.
 

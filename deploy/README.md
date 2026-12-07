@@ -17,7 +17,7 @@ Nothing in this directory modifies application code.
  Nayatel SBC  10.50.161.40
         │   private /30, untagged
         ▼
- THIS VM  172.21.4.142        ← Asterisk relays, never answers
+ THIS VM  172.16.162.151        ← Asterisk relays, never answers
         │   public interface, TLS
         ▼
  sip:<PROJECT_ID>@sip.api.openai.com:5061
@@ -40,7 +40,7 @@ handles signalling and context.
 | Signalling | UDP, source port 5060 (confirmed) |
 | Media | UDP 1024–65535 from their side |
 | Authentication | Source IP only, no registration |
-| Our address | `172.21.4.142/30`, gateway `172.21.4.141` |
+| Our address | `172.16.162.151/24`, gateway `172.16.162.1` |
 | VLAN | None — access port |
 | DIDs | `0518844020` – `0518844029` |
 | Channels | 30 |
@@ -55,10 +55,13 @@ Fill in five placeholders. Grep for them: `grep -rn '<<<' deploy/`
 
 | Placeholder | Where to get it |
 |---|---|
-| `<<<OPENAI_PROJECT_ID>>>` | platform.openai.com → Settings → Project (`proj_...`) |
-| `<<<PUBLIC_IP>>>` | the VM's public address (115.x.x.x) |
-| `<<<PRIV_IF>>>` | private interface name — `ip -br addr` |
-| `<<<ADMIN_IP>>>` | the address you SSH in from |
+| `<<<OPENAI_PROJECT_ID>>>` | platform.openai.com -> Settings -> Project (`proj_...`), or the destination already configured in FlyNumber |
+| `<<<PRIV_IF>>>` | the trunk-facing interface name on the VM -- `ip -br addr` |
+
+Already filled in: the public address (`101.50.83.175`) is set in
+`pjsip.conf`. SSH is deliberately not pinned to one source address in
+`nftables.conf` -- this VPS has no guaranteed out-of-band console, so a
+dynamic admin IP could lock us out. Narrow it once a static one exists.
 
 ## Steps
 
